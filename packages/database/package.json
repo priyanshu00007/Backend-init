@@ -1,0 +1,19 @@
+{
+  "name": "@backendos/database",
+  "version": "1.0.0",
+  "private": true,
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": ["dist"],
+  "scripts": {
+    "generate": "prisma generate --schema ../../prisma/schema.prisma"
+  },
+  "dependencies": {
+    "@backendos/shared": "workspace:*",
+    "@prisma/client": "^6.1.0",
+    "prisma": "^6.1.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2"
+  }
+}

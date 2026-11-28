@@ -1,0 +1,57 @@
+{
+  "name": "backendos",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BackendOS — production-ready universal backend starter kit (Fastify, Prisma, Redis, BullMQ, observability).",
+  "license": "MIT",
+  "packageManager": "pnpm@11.9.0",
+  "engines": {
+    "node": ">=20.11.0",
+    "pnpm": ">=9.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm build:packages && pnpm --filter @backendos/api dev",
+    "dev:api": "pnpm --filter @backendos/api dev",
+    "worker:dev": "pnpm build:packages && pnpm --filter @backendos/worker dev",
+    "build:packages": "tsc -b packages/shared packages/types packages/config packages/database packages/observability",
+    "build": "tsc -b",
+    "start": "node apps/api/dist/server.js",
+    "start:worker": "node apps/worker/dist/index.js",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "typecheck": "tsc -b",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:unit": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "test:coverage": "vitest run --coverage",
+    "db:generate": "node scripts/prisma.mjs generate",
+    "db:migrate": "node scripts/prisma.mjs migrate dev",
+    "db:deploy": "node scripts/prisma.mjs migrate deploy",
+    "db:push": "node scripts/prisma.mjs db push",
+    "db:seed": "pnpm build:packages && tsx scripts/seed.ts",
+    "db:studio": "node scripts/prisma.mjs studio",
+    "db:reset": "node scripts/prisma.mjs migrate reset",
+    "openapi:generate": "tsx scripts/generate-openapi.ts",
+    "docker:up": "docker compose up -d --build",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f api worker",
+    "docker:infra": "docker compose up -d postgres redis"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "@types/node": "^22.10.2",
+    "@vitest/coverage-v8": "^2.1.8",
+    "dotenv": "^16.4.7",
+    "eslint": "^9.17.0",
+    "prettier": "^3.4.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.18.1",
+    "vitest": "^2.1.8"
+  }
+}

@@ -1,0 +1,49 @@
+# syntax=docker/dockerfile:1.7
+# ---------- builder ----------
+FROM node:22-alpine AS builder
+
+RUN corepack enable && pnpm set version 11
+WORKDIR /workspace
+
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml tsconfig.base.json tsconfig.json ./
+COPY packages/ packages/
+COPY apps/ apps/
+COPY prisma/ prisma/
+COPY scripts/ scripts/
+
+RUN pnpm install --frozen-lockfile
+RUN pnpm db:generate && pnpm build
+
+# ---------- runtime ----------
+FROM node:22-alpine AS runtime
+
+RUN corepack enable && pnpm set version 11
+WORKDIR /workspace
+
+ENV NODE_ENV=production \
+    PRISMA_SKIP_POSTINSTALL_GENERATE=true \
+    NPM_CONFIG_UPDATE_NOTIFIER=false
+
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY packages/ packages/
+COPY apps/ apps/
+RUN pnpm install --frozen-lockfile --prod
+
+COPY --from=builder /workspace/prisma ./prisma
+COPY --from=builder /workspace/scripts ./scripts
+COPY --from=builder /workspace/packages/shared/dist ./packages/shared/dist
+COPY --from=builder /workspace/packages/types/dist ./packages/types/dist
+COPY --from=builder /workspace/packages/config/dist ./packages/config/dist
+COPY --from=builder /workspace/packages/database/dist ./packages/database/dist
+COPY --from=builder /workspace/packages/observability/dist ./packages/observability/dist
+COPY --from=builder /workspace/packages/providers/dist ./packages/providers/dist
+COPY --from=builder /workspace/apps/worker/dist ./apps/worker/dist
+
+RUN pnpm db:generate && rm -rf packages/*/src apps/worker/src
+
+EXPOSE 9464
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=5 \
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.WORKER_METRICS_PORT||9464)+'/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+
+CMD ["pnpm", "start:worker"]

@@ -1,0 +1,13 @@
+{
+  "files": [],
+  "references": [
+    { "path": "packages/shared" },
+    { "path": "packages/types" },
+    { "path": "packages/config" },
+    { "path": "packages/database" },
+    { "path": "packages/observability" },
+    { "path": "packages/providers" },
+    { "path": "apps/api" },
+    { "path": "apps/worker" }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "dashboard": {
+    "id": null,
+    "title": "BackendOS Overview",
+    "uid": "backendos-overview",
+    "timezone": "browser",
+    "tags": ["backendos"],
+    "refresh": "30s",
+    "templating": {
+      "list": []
+    },
+    "panels": [
+      {
+        "type": "stat",
+        "title": "HTTP Requests Total",
+        "datasource": "Prometheus",
+        "targets": [
+          {
+            "expr": "http_requests_total",
+            "legendFormat": "{{method}} {{route}}"
+          }
+        ],
+        "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 }
+      },
+      {
+        "type": "stat",
+        "title": "HTTP Error Rate",
+        "datasource": "Prometheus",
+        "targets": [
+          {
+            "expr": "rate(http_errors_total[30s])",
+            "legendFormat": "{{route}}"
+          }
+        ],
+        "gridPos": { "x": 6, "y": 0, "w": 6, "h": 4 }
+      },
+      {
+        "type": "stat",
+        "title": "Active Sessions",
+        "datasource": "Prometheus",
+        "targets": [
+          {
+            "expr": "active_sessions",
+            "legendFormat": "{{type}}"
+          }
+        ],
+        "gridPos": { "x": 0, "y": 4, "w": 6, "h": 4 }
+      },
+      {
+        "type": "stat",
+        "title": "DB Query Latency (p95)",
+        "datasource": "Prometheus",
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.95, sum(rate(db_query_duration_seconds_bucket[1m])) by (le)",
+            "legendFormat": "p95"
+          }
+        ],
+        "gridPos": { "x": 6, "y": 4, "w": 6, "h": 4 }
+      },
+      {
+        "type": "stat",
+        "title": "Queue Depth",
+        "datasource": "Prometheus",
+        "targets": [
+          {
+            "expr": "queue_depth",
+            "legendFormat": "{{queue}}"
+          }
+        ],
+        "gridPos": { "x": 12, "y": 4, "w": 6, "h": 4 }
+      }
+    ],
+    "schemaVersion": 39,
+    "version": 1
+  },
+  "overwrite": false
+}

@@ -1,0 +1,34 @@
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: "default"
+  group_by: ["alertname", "service"]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 12h
+  routes:
+    - matchers:
+        - severity = "critical"
+      receiver: "default"
+      continue: true
+
+receivers:
+  # The default receiver is intentionally a no-op sink: it keeps Alertmanager
+  # valid and the alerts visible in the UI without spamming anyone.
+  # Add your integration here, e.g.
+  #
+  #   - name: "default"
+  #     slack_configs:
+  #       - channel: "#backendos-alerts"
+  #         api_url_file: /run/secrets/slack_api_url
+  #     email_configs:
+  #       - to: "oncall@example.com"
+  #         send_resolved: true
+  #         from: "alertmanager@example.com"
+  - name: "default"
+
+inhibit_rules:
+  - source_matchers: ["severity = critical"]
+    target_matchers: ["severity = warning"]
+    equal: ["alertname", "service"]

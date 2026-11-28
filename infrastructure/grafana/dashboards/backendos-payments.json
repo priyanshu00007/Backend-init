@@ -1,0 +1,66 @@
+{
+  "dashboard": {
+    "id": null,
+    "title": "BackendOS Payments",
+    "uid": "backendos-payments",
+    "timezone": "browser",
+    "tags": ["backendos"],
+    "refresh": "30s",
+    "templating": {
+      "list": []
+    },
+    "panels": [
+      {
+        "type": "stat",
+        "title": "Payment Events Total",
+        "datasource": "Prometheus",
+        "targets": [
+          {
+            "expr": "payment_events_total",
+            "legendFormat": "{{provider}} {{event}} {{status}}"
+          }
+        ],
+        "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 }
+      },
+      {
+        "type": "stat",
+        "title": "Payment Success Rate",
+        "datasource": "Prometheus",
+        "targets": [
+          {
+            "expr": "sum(rate(payment_events_total{status=\"CAPTURED\"}[5m])) / sum(rate(payment_events_total[5m])) * 100",
+            "legendFormat": "success %"
+          }
+        ],
+        "gridPos": { "x": 6, "y": 0, "w": 6, "h": 4 }
+      },
+      {
+        "type": "stat",
+        "title": "Webhook Delivery Failures",
+        "datasource": "Prometheus",
+        "targets": [
+          {
+            "expr": "rate(webhook_deliveries_total{status=\"FAILED\"}[5m])",
+            "legendFormat": "{{status}}"
+          }
+        ],
+        "gridPos": { "x": 0, "y": 4, "w": 6, "h": 4 }
+      },
+      {
+        "type": "stat",
+        "title": "Refund Rate",
+        "datasource": "Prometheus",
+        "targets": [
+          {
+            "expr": "sum(rate(payment_events_total{status=\"REFUNDED\"}[5m])) / sum(rate(payment_events_total[5m])) * 100",
+            "legendFormat": "refund %"
+          }
+        ],
+        "gridPos": { "x": 6, "y": 4, "w": 6, "h": 4 }
+      }
+    ],
+    "schemaVersion": 39,
+    "version": 1
+  },
+  "overwrite": false
+}

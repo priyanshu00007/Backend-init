@@ -1,0 +1,162 @@
+# BackendOS alert rules.
+# Grouped by severity: `warning` fires early, `critical` pages the on-call.
+
+groups:
+  - name: backendos-availability
+    rules:
+      - alert: ApplicationDown
+        expr: up{job=~"backendos-.*"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: "{{ $labels.service }}"
+        annotations:
+          summary: "BackendOS {{ $labels.service }} is not scrapeable"
+          description: "Prometheus cannot reach {{ $labels.service }} for more than 2 minutes."
+
+      - alert: ApiHighErrorRate
+        expr: |
+          sum(rate(http_errors_total{route!="/health"}[5m])) by (service)
+            /
+          clamp_min(sum(rate(http_requests_total{route!="/health"}[5m])) by (service), 0.001)
+            > 0.05
+        for: 5m
+        labels:
+          severity: critical
+          service: "{{ $labels.service }}"
+        annotations:
+          summary: "HTTP error rate above 5%"
+          description: "Error ratio for {{ $labels.service }} is {{ $value | humanizePercentage }}."
+
+      - alert: DatabaseDown
+        expr: up{job="backendos-api"} == 0 or absent(prisma_up)
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Database connectivity is failing"
+          description: "The API cannot reach PostgreSQL."
+
+      - alert: RedisDown
+        expr: absent(redis_up{instance=~".*redis.*"})
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Redis is unavailable"
+          description: "Cache and queue infrastructure is unreachable."
+
+  - name: backendos-latency
+    rules:
+      - alert: ApiHighP95Latency
+        expr: |
+          histogram_quantile(0.95,
+            sum(rate(http_request_duration_seconds_bucket[5m])) by (le, service)
+          ) > 1
+        for: 10m
+        labels:
+          severity: warning
+          service: "{{ $labels.service }}"
+        annotations:
+          summary: "p95 latency above 1s"
+          description: "p95 latency for {{ $labels.service }} is {{ $value | humanizeDuration }}."
+
+      - alert: ApiHighP99Latency
+        expr: |
+          histogram_quantile(0.99,
+            sum(rate(http_request_duration_seconds_bucket[5m])) by (le, service)
+          ) > 2.5
+        for: 10m
+        labels:
+          severity: critical
+          service: "{{ $labels.service }}"
+        annotations:
+          summary: "p99 latency above 2.5s"
+          description: "p99 latency for {{ $labels.service }} is {{ $value | humanizeDuration }}."
+
+      - alert: DatabaseSlowQueries
+        expr: |
+          histogram_quantile(0.95, sum(rate(db_query_duration_seconds_bucket[5m])) by (le)) > 0.5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Slow database queries"
+          description: "p95 database query latency is {{ $value | humanizeDuration }}."
+
+  - name: backendos-resources
+    rules:
+      - alert: HighCpuUsage
+        expr: |
+          100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High CPU usage on {{ $labels.instance }}"
+          description: "CPU utilisation is {{ $value | printf \"%.1f\" }}%."
+
+      - alert: HighMemoryConsumption
+        expr: |
+          (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 90
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High memory usage on {{ $labels.instance }}"
+          description: "Memory utilisation is {{ $value | printf \"%.1f\" }}%."
+
+      - alert: DiskSpaceLow
+        expr: |
+          (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * 100 < 15
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Low disk space on {{ $labels.instance }}"
+          description: "Only {{ $value | printf \"%.1f\" }}% of the root filesystem is free."
+
+  - name: backendos-jobs
+    rules:
+      - alert: QueueBacklog
+        expr: queue_depth > 100
+        for: 10m
+        labels:
+          severity: warning
+          service: "{{ $labels.queue }}"
+        annotations:
+          summary: "Queue {{ $labels.queue }} is backing up"
+          description: "{{ $value }} jobs are waiting in the {{ $labels.queue }} queue."
+
+      - alert: RepeatedJobFailures
+        expr: sum(rate(queue_jobs_total{status="failed"}[15m])) by (queue, job) > 0.5
+        for: 10m
+        labels:
+          severity: critical
+          service: "{{ $labels.queue }}"
+        annotations:
+          summary: "Repeated failures in the {{ $labels.queue }} queue"
+          description: "Job {{ $labels.job }} is failing at {{ $value | printf \"%.2f\" }} failures/s."
+
+  - name: backendos-business
+    rules:
+      - alert: PaymentFailureSpike
+        expr: |
+          sum(rate(payment_events_total{status="failed"}[10m])) by (provider)
+            > 0.1 * clamp_min(sum(rate(payment_events_total[10m])) by (provider), 0.001)
+        for: 10m
+        labels:
+          severity: critical
+          service: "{{ $labels.provider }}"
+        annotations:
+          summary: "Payment failure spike on {{ $labels.provider }}"
+          description: "Failure ratio is {{ $value | humanizePercentage }}."
+
+      - alert: WebhookDeliveryFailures
+        expr: sum(rate(webhook_deliveries_total{status=~"failed|dead"}[10m])) > 0.1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Outgoing webhook deliveries are failing"
+          description: "{{ $value | printf \"%.2f\" }} webhook deliveries per second are failing."

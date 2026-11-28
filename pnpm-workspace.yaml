@@ -1,0 +1,13 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# Native build scripts required by Prisma engines, esbuild (vitest/tsx) and
+# msgpackr (bullmq). Without these the Prisma client cannot be generated.
+allowBuilds:
+  "@prisma/client": true
+  "@prisma/engines": true
+  prisma: true
+  esbuild: true
+  msgpackr-extract: true
+  protobufjs: true

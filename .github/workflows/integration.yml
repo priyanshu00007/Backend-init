@@ -1,0 +1,103 @@
+name: Integration tests
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+concurrency:
+  group: integration-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "22"
+
+jobs:
+  integration:
+    name: End-to-end suite
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: backendos
+          POSTGRES_PASSWORD: backendos
+          POSTGRES_DB: backendos_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U backendos -d backendos_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://backendos:backendos@localhost:5432/backendos_test?schema=public
+      REDIS_URL: redis://localhost:6379
+      JWT_ACCESS_SECRET: integration-access-secret-at-least-32-characters
+      JWT_REFRESH_SECRET: integration-refresh-secret-at-least-32-characters
+      JWT_ISSUER: backendos
+      JWT_AUDIENCE: backendos-api
+      LOG_LEVEL: warn
+      LOG_PRETTY: "false"
+      RATE_LIMIT_ENABLED: "false"
+      METRICS_ENABLED: "true"
+      PAYMENT_DEFAULT_PROVIDER: stripe
+      STRIPE_MODE: test
+      STRIPE_TEST_SECRET_KEY: sk_test_integration_placeholder
+      STRIPE_TEST_WEBHOOK_SECRET: whsec_integration_placeholder
+      RAZORPAY_MODE: test
+      MAIL_DRIVER: console
+      SMS_DRIVER: console
+      PUSH_DRIVER: console
+      STORAGE_DRIVER: local
+      STORAGE_LOCAL_DIR: ./.tmp/storage
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: pnpm db:generate
+
+      - name: Apply migrations
+        run: pnpm db:deploy
+
+      - name: Seed database
+        run: pnpm db:seed
+
+      - name: Run integration tests
+        run: pnpm test:integration
+
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-coverage
+          path: coverage/
+          retention-days: 7
